@@ -107,10 +107,43 @@ args = ["C:/path/to/genius-index/mcp_server.py"]
 env = { GENIUS_API_URL = "http://127.0.0.1:7788" }
 ```
 
-### 其他 MCP 客户端
+### 其他 MCP 客户端（stdio）
 
 凡是支持 stdio MCP 的客户端：`command = python`，`args = [本仓库 mcp_server.py 的绝对路径]`，环境变量同上。
-（ChatGPT 网页端需要远程 HTTP MCP 服务，本仓库目前只提供 stdio 版。）
+
+## 远程 MCP（Streamable HTTP）
+
+服务端同时提供远程 MCP 端点，不用装本地 Python 也能接：
+
+```
+POST https://<你的服务地址>/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+```
+
+支持 Streamable HTTP 的客户端（Claude Code / Cursor / VS Code / ChatGPT Connectors 等）直接用 `mcp` URL：
+
+```bash
+# Claude Code
+claude mcp add --transport http genius-index https://<host>/mcp
+```
+
+```json
+// Cursor（.cursor/mcp.json）
+{ "mcpServers": { "genius-index": { "url": "https://<host>/mcp" } } }
+```
+
+```json
+// VS Code（.vscode/mcp.json）
+{ "servers": { "genius-index": { "type": "http", "url": "https://<host>/mcp" } } }
+```
+
+**ChatGPT（网页端）**：设置 → 连接器（Connectors）→ 新建连接器，URL 填 `https://<host>/mcp`；
+需要你的账号支持自定义连接器（Plus/Pro/Team 或开发者模式）。ChatGPT 只支持远程 MCP，不能用本仓库的 stdio 版。
+
+> 注意：远程模式把 Genius Index 服务暴露在公网。服务端可用 `GENIUS_API_KEY` 打开 API 校验（`/api/*` 需带
+> `X-Genius-Key`，`/mcp` 端点不受该开关影响，ChatGPT 连接器要的就是匿名可访问的远程 MCP）。
+> 如果只是自己临时用，用隧道把本机 7788 映射出去即可（URL 会随隧道轮换）。
 
 ## 工具
 
