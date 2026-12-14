@@ -147,17 +147,20 @@ claude mcp add --transport http genius-index https://<host>/mcp
 
 ## 公开体验版与隐私边界（重要）
 
-把服务地址公开出去（隧道 / 反向代理 / 设 `GENIUS_PUBLIC=1`）后，服务端按 **Host** 判断访客身份：
+**公开服务和本机完整版是两个独立进程，不是同一个服务切换模式。**
 
-- 本机访问（`127.0.0.1` / `localhost`）→ 完整功能：预评、查新队列、投票、`/me` 记录、`/board` 榜单、`/plan` 讨论页。
-- 任何其他 Host（公网域名）→ **公开体验版**，只开放：
-  - 首页（去掉 `/board` `/me` `/plan` 链接的干净落地页）
-  - `/api/idea`：**无状态预评**（只按这句话本身打分，不查先例、不落库、不读档案）
-  - `/api/health` / `/api/state`（仅限本次预评的内存结果，2 分钟后过期）
-  - `/mcp`：只暴露 5 个工具（`genius_protocol` / `genius_suspect` / `genius_sources` / `genius_quick` / `genius_score`）；
-    `genius_score` 强制 `store=false`，不会写进作者档案
-- 个人内容（`/me`、`/board`、`/plan`、`/api/last`、`/api/archive*`、`/api/vote` 等）在公开模式下统一 **403**，
-  不返回任何一条历史想法、投票或档案。
+| 进程 | 端口 | 暴露范围 | 能碰到什么 |
+|---|---|---|---|
+| 本机完整版 `app/server.py` | `127.0.0.1:7788` | **只绑本机，绝不对公网做端口映射或隧道** | 个人档案、收件箱、投票、`/me`、`/board`、`/plan` |
+| 公开体验版 `app/public_server.py` | `127.0.0.1:7789` | 隧道 / 反向代理只指向这个端口 | 只读公开协议 + 无状态预评 |
+
+公开版进程里**没有任何**个人档案 / 收件箱 / 讨论页 / 榜单的代码路径：
+
+- 只开放：首页、`/api/health`、`/api/state`（仅本次预评的内存结果，最多 200 条）、`/api/idea`（无状态预评：只按这句话本身打分，不查先例、不落库、不读盘上个人数据）、`/mcp`
+- `/mcp` 只暴露 5 个工具：`genius_protocol` / `genius_suspect` / `genius_sources` / `genius_quick` / `genius_score`；`genius_score` 永远不落盘（忽略传入的 `store`）
+- 其余路径一律 **404/403**；页面与卡片在返回前剥掉作者水印、注释和名字
+- 本机完整版里按 Host 判断访客的检查仍然保留，但只当**纵深防御**，**不作为安全边界**（Host 头可以伪造）
+- 公网隧道只做 `ssh -R 80:127.0.0.1:7789 ...`，**绝不指向 7788**；部署后请自己验证公网 `/plan` `/me` `/board` 均为 404
 
 ## 工具
 
