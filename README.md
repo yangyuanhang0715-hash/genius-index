@@ -145,6 +145,20 @@ claude mcp add --transport http genius-index https://<host>/mcp
 > `X-Genius-Key`，`/mcp` 端点不受该开关影响，ChatGPT 连接器要的就是匿名可访问的远程 MCP）。
 > 如果只是自己临时用，用隧道把本机 7788 映射出去即可（URL 会随隧道轮换）。
 
+## 公开体验版与隐私边界（重要）
+
+把服务地址公开出去（隧道 / 反向代理 / 设 `GENIUS_PUBLIC=1`）后，服务端按 **Host** 判断访客身份：
+
+- 本机访问（`127.0.0.1` / `localhost`）→ 完整功能：预评、查新队列、投票、`/me` 记录、`/board` 榜单、`/plan` 讨论页。
+- 任何其他 Host（公网域名）→ **公开体验版**，只开放：
+  - 首页（去掉 `/board` `/me` `/plan` 链接的干净落地页）
+  - `/api/idea`：**无状态预评**（只按这句话本身打分，不查先例、不落库、不读档案）
+  - `/api/health` / `/api/state`（仅限本次预评的内存结果，2 分钟后过期）
+  - `/mcp`：只暴露 5 个工具（`genius_protocol` / `genius_suspect` / `genius_sources` / `genius_quick` / `genius_score`）；
+    `genius_score` 强制 `store=false`，不会写进作者档案
+- 个人内容（`/me`、`/board`、`/plan`、`/api/last`、`/api/archive*`、`/api/vote` 等）在公开模式下统一 **403**，
+  不返回任何一条历史想法、投票或档案。
+
 ## 工具
 
 | 工具 | 作用 |
