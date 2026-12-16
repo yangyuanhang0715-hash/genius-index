@@ -26,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SERVER_NAME = "genius-index"
-SERVER_VERSION = "0.2.2"
+SERVER_VERSION = "0.2.3"
 PROTOCOL = "2024-11-05"
 API_URL = (os.environ.get("GENIUS_API_URL") or "http://127.0.0.1:7788").rstrip("/")
 API_KEY = os.environ.get("GENIUS_API_KEY") or ""

@@ -245,7 +245,7 @@ function mountGI(plugin){
   const end=performance.now()+380
   function tick(){
    place()
-   if(start||performance.now()<end)raf=requestAnimationFrame(tick)
+   if(start!==null||performance.now()<end)raf=requestAnimationFrame(tick)
   }
   raf=requestAnimationFrame(tick)
  }
@@ -298,9 +298,9 @@ function mountGI(plugin){
    start=null
    if(!anchor||e.button!==0||e.target===host||e.target.closest?.('.dshwv-menu,.dshwv-pop,.dshwv-menu-btn'))return
    const r=anchor.getBoundingClientRect()
-   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom&&e.target===anchor){start=[e.clientX,e.clientY];follow()}
+   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom&&e.target===anchor){dismiss();start=e.pointerId;follow()}
   })
-  listen('pointerup',e=>{if(start&&Math.hypot(start[0]-e.clientX,start[1]-e.clientY)<5)pinch();if(start)follow();start=null})
+  listen('pointerup',e=>{if(start===e.pointerId){start=null;follow()}})
   listen('pointercancel',()=>start=null)
   listen('keydown',e=>{if(e.key==='Escape'){shell.hidden=true;endReturn();dismiss()}if(e.key==='Enter')capture(e)})
   listen('click',capture)
