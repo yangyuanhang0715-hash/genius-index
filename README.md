@@ -1,195 +1,54 @@
 # Genius Index · 天才质检器
 
-> 这个点子，有天才指数吗？
+[English](README.en.md) · MIT · v0.2.2
 
-一个 **MCP 插件**：让任何支持 [Model Context Protocol](https://modelcontextprotocol.io) 的 AI 客户端
-都能给想法做「查新 + 严格打分」。
+把一个点子写下来，捏一下鉴定官，看看还缺什么证据。分数只描述当前点子的材料，不能衡量人的智力。
 
-不是夸你的想法，是动手前的一站式检查：
+![天才质检器离线首页](preview.png)
 
-1. 别人做没做过（产品 / 商品 / 门店）
-2. 有没有人提过（论文 / 专利 / 帖子）
-3. 这个想法本身有几分成色（七维）
-4. 分数、证据、可信区间、下一步最小验证
+## 直接开始
 
-**「新」是门票**：新颖度权重最高，并给总分设天花板——不新的点子，其余维度再漂亮也上不去。
+从 [GitHub Releases](https://github.com/yangyuanhang0715-hash/genius-index/releases/latest) 下载并解压发行包，双击 **GeniusIndex.html**。不需要账号、模型密钥或构建工具。试试示例，再点「测一测」。Ctrl + Enter 也可以提交。
 
-## 架构
+- 离线初评只识别少量中英文线索。没有依据的维度先取 5，空白线索会得到 500 分并标记「线索不足」。点「按我的判断调整七维」可以自评。两者上限均为 550。
+- 选择「带证据查新」，复制任务给自己选择的联网 AI，确认愿意分享后再发送。把 JSON 粘回页面。程序检查字段和重复链接，无法判定引用真假。请打开链接核对。
+- 在档案里回看、删记录或保存匿名 PNG。分数卡不含点子正文。档案保留最近 100 条，按标题和状态合并。清除站点数据会丢失档案。
 
-```
-AI 客户端 (Claude / Cursor / Codex / VS Code ...)
-        │  MCP (stdio)
-        ▼
-mcp_server.py        ← 本仓库（插件壳 + 公开协议）
-        │  HTTP
-        ▼
-Genius Index 服务      ← 评分权重、校准、档案都在服务端
+## DSH 桌面挂件
+
+Windows 桌面版需 Node.js 20+。先启动一次 DSH，保存工作并完全退出。解压到固定目录，在项目根目录打开 PowerShell。程序会备份并更新桌面配置的 package.json，将插件目录链接到 node_modules。遇到其他路径的同名安装会拒绝覆盖。
+
+```powershell
+node install-dsh.cjs
 ```
 
-- 本仓库只带：MCP 协议壳、公开协议文本（七维、新颖度三层、先例字段、检索流程、输入 JSON 格式）。
-- 评分权重、闸门阈值、校准集留在服务端，不在仓库里。
-- 先例的检索由 AI 客户端完成（它自己能联网/搜索），服务只负责打分与建档。
+重启对应的 DSH 服务和窗口。使用期间保留目录。安装了 [大肥鱼](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) 时默认叠加 GI 星星博士帽。无挂件时显示原创猫头鹰。仓库不分发大肥鱼的代码和图片。适配依赖 .dshwv-img 等页面标记，宿主升级可能影响识别。
 
-## 安装
+1. 单击帽子或角色，原气泡切换到最近一次分数。点分数看详情，无记录时点气泡开始测评。6 秒后恢复原内容。如果大肥鱼的余额显示已超时，会将原有余额短暂延长显示。不会代查余额。拖动角色只移动位置。
+2. 在设置中选择大肥鱼、猫头鹰或仅 GI 入口，开关帽子和动画。Esc 收起。
+3. 自动初评默认关闭。开启后在有宠物时检查输入区发送动作和文本清空，只在识别到疑似点子时冒泡。无法确认服务端发送成功，可能误判或漏掉。最近一条保留在内存，自动入档另行开启。请避免输入私密资料。
 
-要求：Python 3.10+，无需任何第三方依赖。先确认 Genius Index 服务在运行（默认 `http://127.0.0.1:7788`）。
+## Codex 快速安装
 
-环境变量：
+安装 Python 3.10+、Node.js 20+ 和 Codex CLI，在解压目录运行 PowerShell。
 
-| 变量 | 说明 | 默认 |
-|---|---|---|
-| `GENIUS_API_URL` | 服务地址 | `http://127.0.0.1:7788` |
-| `GENIUS_API_KEY` | 可选；请求头 `X-Genius-Key` | 空（不校验） |
+```powershell
+python mcp_server.py --local --selftest
+codex mcp add genius-index -- python -B "$((Resolve-Path ./mcp_server.py).Path)" --local
+```
 
-### Claude Desktop
+新开会话，输入「用 genius_quick 初评我的点子，不存档」。未发现工具时重启 Codex。此模式自动启动本机服务，使用随机端口和临时密钥，随客户端退出。卸载用 `codex mcp remove genius-index`。
 
-`claude_desktop_config.json`：
+## 可选 MCP 固定地址模式
+
+建议 Node.js 20+、Python 3.10+，仅使用标准库。在项目目录运行 `node server.cjs`，另开终端运行 `python mcp_server.py --selftest`。在支持 stdio 的客户端加入以下配置，替换路径。
 
 ```json
-{
-  "mcpServers": {
-    "genius-index": {
-      "command": "python",
-      "args": ["C:/path/to/genius-index/mcp_server.py"],
-      "env": { "GENIUS_API_URL": "http://127.0.0.1:7788" }
-    }
-  }
-}
+{"mcpServers":{"genius-index":{"command":"python","args":["/absolute/path/mcp_server.py"]}}}
 ```
 
-### Claude Code
+由客户端选择模型和搜索工具。可附加 [技能说明](SKILL.md)。本地 API 仅监听 127.0.0.1，默认端口 7788，若已占用，同时改服务端 GI_PORT 和客户端 GENIUS_API_URL。需要认证时给两端配置相同的 GENIUS_API_KEY。未配置密钥时同机其他进程能访问。genius_score 默认写入 .local/companion.json，可传 store=false 或通过 GENIUS_INDEX_HOME 更换数据目录。不要上传本机数据。浏览器、DSH 和 MCP 档案相互独立，未加密。使用第三方模型或搜索引擎时，由相应服务接收提交的内容。
 
-```bash
-claude mcp add genius-index -e GENIUS_API_URL=http://127.0.0.1:7788 -- python C:/path/to/genius-index/mcp_server.py
-```
+## 开发与局限
 
-### Cursor
-
-`~/.cursor/mcp.json`（或项目内 `.cursor/mcp.json`）：
-
-```json
-{
-  "mcpServers": {
-    "genius-index": {
-      "command": "python",
-      "args": ["C:/path/to/genius-index/mcp_server.py"],
-      "env": { "GENIUS_API_URL": "http://127.0.0.1:7788" }
-    }
-  }
-}
-```
-
-### VS Code
-
-`.vscode/mcp.json`：
-
-```json
-{
-  "servers": {
-    "genius-index": {
-      "type": "stdio",
-      "command": "python",
-      "args": ["C:/path/to/genius-index/mcp_server.py"],
-      "env": { "GENIUS_API_URL": "http://127.0.0.1:7788" }
-    }
-  }
-}
-```
-
-### Codex CLI
-
-`~/.codex/config.toml`：
-
-```toml
-[mcp_servers.genius-index]
-command = "python"
-args = ["C:/path/to/genius-index/mcp_server.py"]
-env = { GENIUS_API_URL = "http://127.0.0.1:7788" }
-```
-
-### 其他 MCP 客户端（stdio）
-
-凡是支持 stdio MCP 的客户端：`command = python`，`args = [本仓库 mcp_server.py 的绝对路径]`，环境变量同上。
-
-## 远程 MCP（Streamable HTTP）
-
-服务端同时提供远程 MCP 端点，不用装本地 Python 也能接：
-
-```
-POST https://<你的服务地址>/mcp
-Content-Type: application/json
-Accept: application/json, text/event-stream
-```
-
-支持 Streamable HTTP 的客户端（Claude Code / Cursor / VS Code / ChatGPT Connectors 等）直接用 `mcp` URL：
-
-```bash
-# Claude Code
-claude mcp add --transport http genius-index https://<host>/mcp
-```
-
-```json
-// Cursor（.cursor/mcp.json）
-{ "mcpServers": { "genius-index": { "url": "https://<host>/mcp" } } }
-```
-
-```json
-// VS Code（.vscode/mcp.json）
-{ "servers": { "genius-index": { "type": "http", "url": "https://<host>/mcp" } } }
-```
-
-**ChatGPT（网页端）**：设置 → 连接器（Connectors）→ 新建连接器，URL 填 `https://<host>/mcp`；
-需要你的账号支持自定义连接器（Plus/Pro/Team 或开发者模式）。ChatGPT 只支持远程 MCP，不能用本仓库的 stdio 版。
-
-> 注意：远程模式把 Genius Index 服务暴露在公网。服务端可用 `GENIUS_API_KEY` 打开 API 校验（`/api/*` 需带
-> `X-Genius-Key`，`/mcp` 端点不受该开关影响，ChatGPT 连接器要的就是匿名可访问的远程 MCP）。
-> 如果只是自己临时用，用隧道把本机 7788 映射出去即可（URL 会随隧道轮换）。
-
-## 公开体验版与隐私边界（重要）
-
-**公开服务和本机完整版是两个独立进程，不是同一个服务切换模式。**（本仓库只分发 MCP 客户端与协议；服务端引擎不随仓库公开，下表的 `app/` 路径指部署方的服务端目录。）
-
-| 进程 | 端口 | 暴露范围 | 能碰到什么 |
-|---|---|---|---|
-| 本机完整版 `app/server.py` | `127.0.0.1:7788` | **只绑本机，绝不对公网做端口映射或隧道** | 个人档案、收件箱、投票、`/me`、`/board`、`/plan` |
-| 公开体验版 `app/public_server.py` | `127.0.0.1:7789` | 隧道 / 反向代理只指向这个端口 | 只读公开协议 + 无状态预评 |
-
-公开版进程里**没有任何**个人档案 / 收件箱 / 讨论页 / 榜单的代码路径：
-
-- 只开放：首页、`/api/health`、`/api/state`（仅本次预评的内存结果，最多 200 条）、`/api/idea`（无状态预评：只按这句话本身打分，不查先例、不落库、不读盘上个人数据）、`/mcp`
-- `/mcp` 只暴露 5 个工具：`genius_protocol` / `genius_suspect` / `genius_sources` / `genius_quick` / `genius_score`；`genius_score` 永远不落盘（忽略传入的 `store`）
-- 其余路径一律 **404/403**；页面与卡片在返回前剥掉作者水印、注释和名字
-- 本机完整版里按 Host 判断访客的检查仍然保留，但只当**纵深防御**，**不作为安全边界**（Host 头可以伪造）
-- 公网隧道只做 `ssh -R 80:127.0.0.1:7789 ...`，**绝不指向 7788**；部署后请自己验证公网 `/plan` `/me` `/board` 均为 404
-
-## 工具
-
-| 工具 | 作用 |
-|---|---|
-| `genius_protocol` | 读完整协议（七维、新颖度三层、先例字段、输入 JSON） |
-| `genius_suspect` | 判断一段话里有没有疑似创意（DEEP / QUICK / SKIP） |
-| `genius_sources` | 按品类拿必查信息源矩阵 |
-| `genius_quick` | 快速草稿分（不检索，只做粗估） |
-| `genius_score` | 正式打分：传入按协议填好的 JSON，返回报告与档案号 |
-| `genius_show` | 查看某条档案的完整报告 |
-| `genius_list` | 列出档案（按分数排序） |
-| `genius_board` | 查看榜单与候补池 |
-
-## 典型对话
-
-> **用户**：我想做一个给小区独居老人的每日报平安工具，子女能看见异常提醒。
->
-> **AI**：先调用 `genius_protocol` → 自己检索先例 → 填 JSON → 调 `genius_score`：
-> 给出天才指数（0–1000）、段位、最接近的先例、闸门原因、可信区间和一周内能做的最小验证。
-
-## 常见问题
-
-- **连不上服务**：工具返回 `连不上 Genius Index 服务…`，检查服务是否运行、`GENIUS_API_URL` 是否正确。
-- **为什么没有权重表**：权重与校准在服务端，公开仓库只带协议与调用壳。
-- **草稿分和正式分的区别**：`genius_quick` 不检索，只做粗估；正式分要先查新，并且有闸门（新颖度不够会压分）。
-
-## 协议与许可
-
-- 公开协议：`SKILL.md`、`references/protocol.md`
-- 检索方法：`references/prior-art-protocol.md`
-- 许可：MIT（见 LICENSE）
+修改 app.js、engine.js 或 style.css 后运行 `node build.cjs`，再运行 `node test.cjs`。产物为单页及 dsh 目录。详见 [公开评分协议](references/protocol.md) 和 [查新方法](references/prior-art-protocol.md)。公开版本使用独立规则，不含个人档案或私有校准集。分数未经统计校准，不提供真实世界成功率。

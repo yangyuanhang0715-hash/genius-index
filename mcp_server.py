@@ -4,7 +4,7 @@
 This server is the public "plug" that lets any AI client (Claude Desktop,
 Claude Code, Cursor, VS Code, Codex CLI, ...) use Genius Index:
 
-    MCP client  <—stdio—>  mcp_server.py  <—HTTPS—>  Genius Index API
+    MCP client  <—stdio—>  mcp_server.py  <—HTTP(S)—>  Genius Index API
 
 Scoring weights and calibration live on the service side. This file ships
 only the protocol and the glue.
@@ -18,13 +18,15 @@ from __future__ import annotations
 import json
 import os
 import sys
+import subprocess
+import secrets
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SERVER_NAME = "genius-index"
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.2.2"
 PROTOCOL = "2024-11-05"
 API_URL = (os.environ.get("GENIUS_API_URL") or "http://127.0.0.1:7788").rstrip("/")
 API_KEY = os.environ.get("GENIUS_API_KEY") or ""
@@ -49,7 +51,8 @@ def _http(method: str, path: str, payload: dict | None = None, timeout: float = 
         headers["X-Genius-Key"] = API_KEY
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if API_URL.startswith('http://127.0.0.1:') else urllib.request.build_opener()
+        with opener.open(req, timeout=timeout) as r:
             raw = r.read().decode("utf-8")
     except urllib.error.HTTPError as e:
         raw = e.read().decode("utf-8", "replace")
@@ -94,8 +97,6 @@ def _quick(args: dict) -> str:
         "pitch": args.get("pitch") or "",
         "scores": dict(args.get("scores") or {}),
     }
-    if "X" in args:
-        payload["scores"]["X"] = args["X"]
     if args.get("combo_rationale"):
         payload["combo_rationale"] = args["combo_rationale"]
     res = _http("POST", "/api/quick", payload, timeout=60.0)
@@ -105,7 +106,7 @@ def _quick(args: dict) -> str:
         f"标题: {rec.get('title')}",
         f"七维: {json.dumps(rec.get('scores') or {}, ensure_ascii=False)}",
         f"状态: {rec.get('status')} · 置信度 {rec.get('confidence')}",
-        "草稿不构成结论：正式分需要先查新再 genius_score。",
+        "草稿不构成结论：带证据评估请先查新再调用 genius_score。",
     ]
     if rec.get("tldr"):
         lines.append("")
@@ -139,8 +140,8 @@ def _board() -> str:
     else:
         lines.append("上榜：暂无（榜上宁可空着，也不拿低分凑数）。")
     if near:
-        lines.append("差一点上榜：")
-        lines.extend(f"  {r.get('gi')}  {r.get('title')}  —— {r.get('why')}" for r in near[:15])
+        lines.append("未独立核验的记录：")
+        lines.extend(f"  {r.get('gi')}  {r.get('title')}  —— {r.get('status')}" for r in near[:15])
     return "\n".join(lines)
 
 
@@ -162,7 +163,7 @@ TOOLS = [
     },
     {
         "name": "genius_suspect",
-        "description": "判断一段话里有没有疑似创意（值不值得送去做查新）。返回 score 与命中词。",
+        "description": "判断一段话里有没有疑似创意（值不值得送去做查新）。返回 SKIP、QUICK 或 DEEP。",
         "inputSchema": {
             "type": "object",
             "properties": {"text": _STR},
@@ -172,7 +173,7 @@ TOOLS = [
     {
         "name": "genius_score",
         "description": "对一条想法做完整评测：传入已按协议填好的 JSON（标题、pitch、七维分、先例、检索记录），"
-                       "返回 0–1000 天才指数、段位、闸门原因、可信区间、报告 Markdown。"
+                       "返回 0–1000 天才指数、段位、闸门原因、证据局限与建议。"
                        "先例检索由你（AI）自己完成，本工具只负责打分。",
         "inputSchema": {
             "type": "object",
@@ -193,7 +194,6 @@ TOOLS = [
                 "title": _STR,
                 "pitch": _STR,
                 "scores": {"type": "object"},
-                "X": {"type": "number"},
                 "combo_rationale": _STR,
             },
             "required": ["title"],
@@ -201,7 +201,7 @@ TOOLS = [
     },
     {
         "name": "genius_list",
-        "description": "列出档案里的想法（按天才指数排序）。",
+        "description": "列出档案里的想法（最近提交优先）。",
         "inputSchema": {
             "type": "object",
             "properties": {"top": {"type": "integer"}},
@@ -209,7 +209,7 @@ TOOLS = [
     },
     {
         "name": "genius_show",
-        "description": "查看某条档案的完整报告（id 支持前缀）。",
+        "description": "查看某条档案的完整报告（完整 id）。",
         "inputSchema": {"type": "object", "properties": {"id": _STR}, "required": ["id"]},
     },
     {
@@ -219,7 +219,7 @@ TOOLS = [
     },
     {
         "name": "genius_sources",
-        "description": "按品类给出创意查新的必查信息源矩阵（software / hardware / service / content / method ...）。",
+        "description": "给出通用查新渠道，附品类标签（software / hardware / service / content / method ...）。",
         "inputSchema": {
             "type": "object",
             "properties": {"cat": _STR},
@@ -348,7 +348,26 @@ def selftest() -> int:
     return 0 if ok else 1
 
 
-if __name__ == "__main__":
+def run():
     if "--selftest" in sys.argv:
         raise SystemExit(selftest())
     serve()
+
+
+if __name__ == "__main__":
+    if "--local" not in sys.argv:
+        run()
+    else:
+        API_KEY = secrets.token_hex(32)
+        env = dict(os.environ, GI_PORT="0", GI_MANAGED="1", GENIUS_API_KEY=API_KEY)
+        with subprocess.Popen(
+            ["node", str(HERE / "server.cjs")], env=env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ) as child:
+            line = child.stdout.readline().decode().strip()
+            port = line.removeprefix("Genius Index · 127.0.0.1:")
+            if not port.isdigit():
+                raise SystemExit("Local scoring service failed to start")
+            API_URL = "http://127.0.0.1:" + port
+            run()

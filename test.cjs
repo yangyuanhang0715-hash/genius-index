@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict')
+const {inspect,suspect,dims}=require('./engine.js')
+const all=v=>Object.fromEntries(Object.keys(dims).map(k=>[k,v]))
+const doc={title:'试验',scores:all(10),evidence:all('测试依据'),weakness:'样本不足',
+ search:{queries:['a','b','c'],counter_search:true},
+ prior_art:['paper','product','community'].map((kind,i)=>({kind,title:kind,url:'https://'+i+'.example.org/x',similarity:.4,note:'测试差异'}))}
+const check=(change,expected)=>assert.equal(inspect({...doc,...change}).gi,expected)
+check({},899)
+check({evidence:{}},500)
+check({prior_art:[...doc.prior_art.slice(0,2),{...doc.prior_art[0],url:doc.prior_art[0].url+'?a=1'}]},550)
+check({prior_art:doc.prior_art.map(x=>({...x,kind:'product'}))},550)
+check({search:{...doc.search,queries:['a','A','b']}},550)
+check({search:{...doc.search,counter_search:'false'}},550)
+check({prior_art:doc.prior_art.map(x=>({...x,similarity:.9}))},675)
+assert.throws(()=>inspect({title:' '}))
+assert.throws(()=>inspect({...doc,scores:{N:11}}))
+assert.equal(inspect(doc,true).gi,550)
+assert.equal(inspect({title:'想法'}).band,'线索不足')
+for(const s of ['今天天气好','我想做个自动管理密码的软件','不用评，我想做一个自动识别助手'])assert.equal(suspect(s).verdict,'SKIP')
+assert.equal(suspect('我想做一个自动识别垃圾的工具').verdict,'DEEP')
+console.log('PASS rubric, input, counter-search, deduplication, similarity, privacy filters')
