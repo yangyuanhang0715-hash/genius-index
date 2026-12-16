@@ -1,6 +1,6 @@
 # Genius Index · 天才质检器
 
-[English](README.en.md) · MIT · v0.2.3
+[English](README.en.md) · MIT · v0.3.0
 
 把一个点子写下来，捏一下鉴定官，看看还缺什么证据。分数只描述当前点子的材料，不能衡量人的智力。
 
@@ -10,9 +10,9 @@
 
 从 [GitHub Releases](https://github.com/yangyuanhang0715-hash/genius-index/releases/latest) 下载并解压发行包，双击 **GeniusIndex.html**。不需要账号、模型密钥或构建工具。试试示例，再点「测一测」。Ctrl + Enter 也可以提交。
 
-- 离线初评只识别少量中英文线索。没有依据的维度先取 5，空白线索会得到 500 分并标记「线索不足」。点「按我的判断调整七维」可以自评。两者上限均为 550。
+- 新颖度占 45%。机制、组合、使用场景都可能有新意。日常小改进同样值得评估，无需商业计划或自己打分。离线初评只识别少量中英文线索，完全缺乏线索时暂不评分。有部分依据时，未知维度取 5，初评上限 550。
 - 选择「带证据查新」，复制任务给自己选择的联网 AI，确认愿意分享后再发送。把 JSON 粘回页面。程序检查字段和重复链接，无法判定引用真假。请打开链接核对。
-- 在档案里回看、删记录或保存匿名 PNG。分数卡不含点子正文。档案保留最近 100 条，按标题和状态合并。清除站点数据会丢失档案。
+- 在档案里回看、删记录或保存匿名 PNG。分数卡不含点子正文。档案保留最近 100 条，初评同题更新，查新保留不同版本。新版查新材料齐备且达到 600 分的记录进入本机候补榜，同题取最高分。旧版档案保留原评分口径，不参与候补。清除站点数据会丢失档案。
 
 ## DSH 桌面挂件
 
@@ -47,7 +47,7 @@ codex mcp add genius-index -- python -B "$((Resolve-Path ./mcp_server.py).Path)"
 {"mcpServers":{"genius-index":{"command":"python","args":["/absolute/path/mcp_server.py"]}}}
 ```
 
-由客户端选择模型和搜索工具。可附加 [技能说明](SKILL.md)。本地 API 仅监听 127.0.0.1，默认端口 7788，若已占用，同时改服务端 GI_PORT 和客户端 GENIUS_API_URL。需要认证时给两端配置相同的 GENIUS_API_KEY。未配置密钥时同机其他进程能访问。genius_score 默认写入 .local/companion.json，可传 store=false 或通过 GENIUS_INDEX_HOME 更换数据目录。不要上传本机数据。浏览器、DSH 和 MCP 档案相互独立，未加密。使用第三方模型或搜索引擎时，由相应服务接收提交的内容。
+由客户端选择模型和搜索工具。可附加 [技能说明](SKILL.md)。本地 API 仅监听 127.0.0.1，默认端口 7788，若已占用，同时改服务端 GI_PORT 和客户端 GENIUS_API_URL。需要认证时给两端配置相同的 GENIUS_API_KEY。未配置密钥时同机其他进程能访问。自 v0.3.0 起，genius_score 默认不写档案。只有传入布尔值 store=true 才写入 .local/companion.json，可通过 GENIUS_INDEX_HOME 更换数据目录。不要上传本机数据。浏览器、DSH 和 MCP 档案相互独立，未加密。使用第三方模型或搜索引擎时，由相应服务接收提交的内容。
 
 ## 开发与局限
 

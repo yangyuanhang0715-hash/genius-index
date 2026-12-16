@@ -26,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SERVER_NAME = "genius-index"
-SERVER_VERSION = "0.2.3"
+SERVER_VERSION = "0.3.0"
 PROTOCOL = "2024-11-05"
 API_URL = (os.environ.get("GENIUS_API_URL") or "http://127.0.0.1:7788").rstrip("/")
 API_KEY = os.environ.get("GENIUS_API_KEY") or ""
@@ -86,7 +86,7 @@ def _suspect(text: str) -> str:
     return json.dumps(res, ensure_ascii=False, indent=2)
 
 
-def _score_doc(doc: dict, store: bool = True) -> str:
+def _score_doc(doc: dict, store: bool = False) -> str:
     res = _http("POST", "/api/score", {"doc": doc, "store": store}, timeout=120.0)
     return res.get("report") or json.dumps(res, ensure_ascii=False, indent=2)
 
@@ -101,6 +101,8 @@ def _quick(args: dict) -> str:
         payload["combo_rationale"] = args["combo_rationale"]
     res = _http("POST", "/api/quick", payload, timeout=60.0)
     rec = res.get("record") or {}
+    if rec.get("gi") is None:
+        return "线索不足，暂不评分。" + (rec.get("next") or "")
     lines = [
         f"天才指数（草稿/预评）{rec.get('gi')} / 1000 · {rec.get('band')}",
         f"标题: {rec.get('title')}",
@@ -120,7 +122,7 @@ def _list(top: int = 20) -> str:
     if not ideas:
         return "档案里还没有想法。"
     return "\n".join(
-        f"{i.get('id')}  {i.get('gi')}  {i.get('band')}  {i.get('title')}" for i in ideas
+        f"{i.get('id')}  {i.get('gi') if i.get('gi') is not None else '待补充'}  {i.get('band')}  {i.get('title')}" for i in ideas
     )
 
 
@@ -140,7 +142,7 @@ def _board() -> str:
     else:
         lines.append("上榜：暂无（榜上宁可空着，也不拿低分凑数）。")
     if near:
-        lines.append("未独立核验的记录：")
+        lines.append("本机候补 · 未独立核验：")
         lines.extend(f"  {r.get('gi')}  {r.get('title')}  —— {r.get('status')}" for r in near[:15])
     return "\n".join(lines)
 
@@ -174,12 +176,12 @@ TOOLS = [
         "name": "genius_score",
         "description": "对一条想法做完整评测：传入已按协议填好的 JSON（标题、pitch、七维分、先例、检索记录），"
                        "返回 0–1000 天才指数、段位、闸门原因、证据局限与建议。"
-                       "先例检索由你（AI）自己完成，本工具只负责打分。",
+                       "先例检索由你（AI）自己完成，缺乏线索时暂不评分。默认不保存，用户明确要存档才传 store=true。",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "doc": {"type": "object"},
-                "store": {"type": "boolean", "default": True},
+                "store": {"type": "boolean", "default": False},
             },
             "required": ["doc"],
         },
@@ -214,7 +216,7 @@ TOOLS = [
     },
     {
         "name": "genius_board",
-        "description": "查看天才指数榜：上榜与候补池。",
+        "description": "查看本机查新候补榜。仅限新版材料齐备且至少 600 分的存档。",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
@@ -239,7 +241,7 @@ def call_tool(name: str, args: dict) -> str:
         doc = args.get("doc")
         if not isinstance(doc, dict):
             return json.dumps({"error": "doc 必须是对象"}, ensure_ascii=False)
-        return _score_doc(doc, store=bool(args.get("store", True)))
+        return _score_doc(doc, store=args.get("store") is True)
     if name == "genius_quick":
         return _quick(args)
     if name == "genius_list":

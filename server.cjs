@@ -6,7 +6,8 @@ let ideas=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):[]
 const port=Number(process.env.GI_PORT||7788)
 let addr='127.0.0.1:'+port
 function report(r){
- return ['天才指数 '+r.gi+'/1000 · '+r.band+' · '+(r.status==='draft'?'初评':'材料齐备，未经独立核验'),r.title,
+ return [(r.gi==null?'暂不评分':'天才指数 '+r.gi+'/1000')+' · '+r.band+' · '+(r.status==='draft'?'初评':'材料齐备，未经独立核验'),r.title,
+ ...(r.facets||[]).map(f=>f.label+' '+f.value+(f.eligible?'':'（未计入）')),r.combo||'',
  ...Object.keys(GI.dims).map(k=>GI.dims[k]+' '+r.scores[k]+' '+(r.evidence[k]||'未知，取中性值')),
  ...r.prior.map(p=>p.title+' '+p.url+' '+p.note),...r.notes,r.weakness,...r.blind,r.next].join('\n')
 }
@@ -19,7 +20,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='GET'){
    if(route==='/api/list')return send({ideas:ideas.slice(0,Math.max(0,Number(url.searchParams.get('limit')||20)))})
    if(route==='/api/show'){const r=ideas.find(x=>x.id===url.searchParams.get('id'));return r?send({record:r,report:report(r)}):send({error:'没有记录'},404)}
-   if(route==='/api/board')return send({ranked:[],near:ideas.slice().sort((a,b)=>b.gi-a.gi).slice(0,20)})
+   if(route==='/api/board')return send({ranked:[],near:GI.shortlist(ideas).slice(0,20)})
    if(route==='/api/sources')return send({category:url.searchParams.get('category'),sources:['同类产品、商店','开发社区、用户讨论','论文、专利','失败和关停原因']})
   }
   if(req.method!=='POST'||!/^application\/json\b/i.test(req.headers['content-type']||''))return send({error:'JSON POST required'},400)
@@ -29,7 +30,7 @@ const server=http.createServer(async(req,res)=>{
   if(route==='/api/suspect')return send(GI.suspect(data.text))
   if(!['/api/quick','/api/score'].includes(route))return send({error:'unknown'},404)
   const quick=route==='/api/quick',r=GI.inspect(quick?data:data.doc,quick)
-  if(!quick&&data.store!==false){
+  if(!quick&&data.store===true){
    const next=[r,...ideas].slice(0,100)
    fs.mkdirSync(path.dirname(file),{recursive:true})
    fs.writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600})
